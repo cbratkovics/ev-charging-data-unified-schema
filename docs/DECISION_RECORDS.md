@@ -5,9 +5,8 @@ decision system. It asks whether historical Boulder post-charge idle observation
 operational intervention. The supported conclusion is narrower: investigate the possible
 constraint and verify physical inventory and queue evidence before choosing an intervention.
 
-The planned static `/lab/` presentation, validation boundary, packaging, and local commands are
-documented in [DECISION_LAB.md](DECISION_LAB.md). This route is not described as live until an
-owner deploys and verifies the combined Pages artifact.
+[Open the Decision Lab](https://cbratkovics.github.io/ev-charging-data-unified-schema/lab/) to inspect the published record.
+[Lab documentation](DECISION_LAB.md) covers validation, packaging and local commands.
 
 ## Contract and grain
 

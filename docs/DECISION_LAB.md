@@ -1,9 +1,10 @@
 # EV Charging Decision Lab
 
-The Decision Lab is a static retrospective evidence interface planned for the repository's
-`/lab/` route. It is not forecasting software and it does not report a measured intervention
-effect. One Boulder population and period remain fixed while visitors select among capacity
-definitions already present in the approved decision record.
+**[Open the EV Charging Decision Lab](https://cbratkovics.github.io/ev-charging-data-unified-schema/lab/)**
+
+The lab presents a retrospective analysis of post-charge idle time. It does not forecast
+demand or measure the effect of an intervention. Visitors can compare the capacity definitions
+in the published record while holding the Boulder sessions and time period fixed.
 
 ## Read and trust boundaries
 
@@ -43,5 +44,4 @@ this before browser tests. The preview server exposes only generated `site/`, no
 The selector chooses an existing observation; it neither reruns a model nor records an operator
 action. Capacity is inferred. No queue, arrival, or turned-away-driver data exists, and charging
 is assumed to begin at session start. Sensitivity is not a confidence interval. Current-lineage
-links and pinned historical analysis links are labeled separately. Deployment, owner review, and
-a live smoke check remain owner actions after merge.
+links and pinned historical analysis links are labeled separately.

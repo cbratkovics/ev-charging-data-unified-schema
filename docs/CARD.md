@@ -9,6 +9,9 @@ from *inferred* port capacity—not an average of percentages. Because that capa
 the result is an upper bound whose sensitivity to alternative denominator definitions is reported.
 The analysis consequently supports targeted follow-up, not a claim of observed unmet demand.
 
+**[Open the EV Charging Decision Lab](https://cbratkovics.github.io/ev-charging-data-unified-schema/lab/)** to compare capacity assumptions
+for the same Boulder sessions and trace the results to their source evidence.
+
 ## What this demonstrates
 
 - Conforming differently shaped sources to one fact grain and one declared contract, with
