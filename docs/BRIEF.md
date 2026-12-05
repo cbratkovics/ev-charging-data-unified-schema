@@ -173,9 +173,9 @@ publisher-rule decomposition per source and file (ADR-0010 b, c).
 ### Gold
 
 - `fct_charging_session`: grain is one session. Surrogate key, enforced contract,
-  **incremental** on `session_sk`, driven by delivery metadata (new or changed landed files)
-  plus a short event-time lookback, so a re-delivered file of old sessions is reprocessed
-  exactly as a full refresh would (ADR-0010 d); proven by the fixture test.
+  **incremental** by source. Compare accepted file hashes and counts with the fact, replace
+  changed sources, and remove sources with no accepted sessions in the same transaction.
+  No event-time lookback applies (ADR-0011, ADR-0017).
 - One **non-trivial session** rule, applied consistently across all sources at gold and used
   for utilization and findings: energy above zero and connected (or, where only charging is
   available, charging) time above 3 minutes (ADR-0007). Trivial sessions stay in the fact with

@@ -91,7 +91,8 @@ data cannot show: [docs/FINDINGS.md](docs/FINDINGS.md).
 - Inferred capacity with its bias stated in both directions and a committed sensitivity
   artifact instead of a single number.
 - Idempotent incremental loads under re-delivery: a late file with a changed value and a vanished
-  row produces exactly what a full refresh would.
+  row produces exactly what a full refresh would. The [replacement tests](tests/test_dbt_gold.py)
+  also compare current gold tables after an entire source disappears or every session is rejected.
 - Row and kWh reconciliation with every residual classified blocking or not, and nothing dropped
   silently.
 - Claim discipline enforced by CI: every measured number in the docs resolves to a committed
@@ -132,9 +133,10 @@ Grouped by theme; each ADR is one file under [docs/adr/](docs/adr/) and the amen
   the active window trimmed of long gaps; a sensitivity artifact reports utilization under every
   definition ([ADR-0006](docs/adr/0006-capacity-denominator.md),
   [ADR-0007](docs/adr/0007-phase-2-amendments.md), [ADR-0012](docs/adr/0012-port-bounds-and-registry-cut.md)).
-- **Gold and incremental loads.** Source-level replace driven by file hashes carried on the fact
-  rows; a station × local-date spine; sessions split at local midnight with a stated allocation
-  rule; a deterministic SCD2 snapshot ([ADR-0011](docs/adr/0011-gold-design-amendments.md)).
+- **Gold and incremental loads.** File hashes and accepted row counts drive
+  [source replacement](docs/adr/0017-empty-source-replacement.md). The
+  [gold design](docs/adr/0011-gold-design-amendments.md) covers the station-day spine,
+  allocation across midnight and deterministic station history.
 - **Claims and artifacts.** Two reconciliation identities per source and month; findings rendered
   from their own artifact; living docs cite `latest.json`, ADRs cite point-in-time files; a checker
   in CI ([ADR-0013](docs/adr/0013-reconciliation-findings-citations.md)).

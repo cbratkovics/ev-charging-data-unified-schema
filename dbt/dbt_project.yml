@@ -28,10 +28,7 @@ vars:
   landed_dir: "data/landed"
   # The session sources in scope, by short name.
   sources: [boulder, cary, dft_2017]
-  # fct_charging_session is incremental: an incremental run reprocesses sessions whose
-  # start falls within this many days of the newest start already loaded, so late or
-  # re-delivered rows are picked up without a full refresh. Not calibrated until Phase 4.
-  sessions_lookback_days: 45
+  # The session fact replaces affected sources without an event-time lookback (ADR-0017).
 
 models:
   ev_charging_data_unified_schema_dbt:

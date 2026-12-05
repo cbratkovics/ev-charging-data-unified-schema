@@ -13,7 +13,9 @@ Cases:
 * landing the fixture sources in a different order gives the same gold;
 * a late re-delivery that changes an energy value, removes a session and re-delivers old
   sessions, applied incrementally, equals a full refresh on the new landed files, with the
-  vanished session gone and the changed energy present.
+  vanished session gone and the changed energy present;
+* source removal, file quarantine and all-rejected batches converge to fresh current gold,
+  while a manifest disagreement stops the build before the fact changes.
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ pytest.importorskip("dbt.cli.main")
 
 RAW = REPO_ROOT / "tests" / "fixtures" / "raw"
 GOLD_TABLES = {
+    "gold.mart_monthly": ["source", "operator_key", "year_month"],
     "gold.fct_charging_session": ["session_sk"],
     "gold.dim_station": ["station_key"],
     "gold.dim_operator": ["operator_key"],
@@ -78,7 +81,7 @@ def _build(
     landed: Path,
     *,
     full_refresh: bool,
-    select: str = "tag:bronze tag:silver tag:gold snapshot:*",
+    select: str = "fqn:*",
 ) -> None:
     cmd = [
         *_dbt_bin(),
@@ -93,6 +96,8 @@ def _build(
         str(db.parent / "target"),
         "--log-path",
         str(db.parent / "logs"),
+        "--select",
+        *select.split(),
         "--vars",
         json.dumps({"landed_dir": str(landed)}),
         "--exclude",
@@ -265,3 +270,95 @@ def test_late_redelivery_incremental_equals_full_refresh(tmp_path) -> None:
             after[after["source"] == src].reset_index(drop=True)
         )
     assert set(b_after["source_file_sha256"]) != set(b_before["source_file_sha256"])
+
+
+def _current_gold(db: Path) -> dict[str, str]:
+    """A fresh database has no historical station versions to compare."""
+    return {
+        name: _checksum(_table(db, name, keys))
+        for name, keys in GOLD_TABLES.items()
+        if name.startswith("gold.")
+    }
+
+
+@pytest.mark.usefixtures("dbt_packages")
+def test_empty_source_replacement_and_recovery(tmp_path) -> None:
+    """Reject all sessions, restore the source, then remove its complete landing."""
+    raw = tmp_path / "raw"
+    shutil.copytree(RAW, raw)
+    db, landed = _fresh(tmp_path, "incremental")
+    _land(raw, landed, list(PROJECT.source_names))
+    _build(db, landed, full_refresh=True)
+    baseline = _current_gold(db)
+    fact = "gold.fct_charging_session"
+    original = _table(db, fact, ["session_sk"])
+    assert "cary" in set(original.source)
+    cary = next((raw / "cary").glob("*.csv"))
+    rows = cary.read_text(encoding="utf-8-sig").splitlines()
+    # Schema-valid delivery, but every session violates the silver energy rule.
+    cary.write_text(rows[0] + "\n" + rows[1].replace(",6.5,", ",-1.0,") + "\n")
+    _land(raw, landed, ["cary"])
+    _build(db, landed, full_refresh=False)
+    with duckdb.connect(str(db), read_only=True) as con:
+        assert con.execute(
+            "select primary_reason from silver.slv_sessions_quarantined where source='cary'"
+        ).fetchall() == [("negative_energy",)]
+    expected = original[original.source != "cary"].reset_index(drop=True)
+    assert _checksum(_table(db, fact, ["session_sk"])) == _checksum(expected)
+    full, _ = _fresh(tmp_path, "empty")
+    _build(full, landed, full_refresh=True)
+    assert _current_gold(db) == _current_gold(full)
+    _build(db, landed, full_refresh=False)
+    assert _current_gold(db) == _current_gold(full)
+
+    # Restore from zero and then retire the entire source in the landing manifest.
+    _land(RAW, landed, ["cary"])
+    _build(db, landed, full_refresh=False)
+    assert _current_gold(db) == baseline
+    _retire_file(landed, "cary", cary)
+    _build(db, landed, full_refresh=False)
+    assert _current_gold(db) == _current_gold(full)
+    _build(full, landed, full_refresh=True)
+    assert _current_gold(db) == _current_gold(full)
+
+
+def _retire_file(landed: Path, source: str, csv: Path) -> None:
+    path = landed / "manifest.json"
+    manifest = json.loads(path.read_text())
+    del manifest["files"][f"{source}/{csv.name}"]
+    path.write_text(json.dumps(manifest))
+    (landed / source / csv.with_suffix(".parquet").name).unlink()
+
+
+def test_incomplete_landing_then_quarantine_and_partial_retirement(two_builds, tmp_path) -> None:
+    db, landed = _fresh(tmp_path, "incremental")
+    shutil.copyfile(two_builds[0], db)
+    _land(RAW, landed, list(PROJECT.source_names))
+    baseline = _current_gold(db)
+    cary_file = next((landed / "cary").glob("*.parquet"))
+    cary_file.rename(tmp_path / "missing.parquet")
+    with pytest.raises(AssertionError, match="Manifest/parquet mismatch for cary"):
+        _build(db, landed, full_refresh=False, select="+fct_charging_session")
+    assert _current_gold(db) == baseline
+    (tmp_path / "missing.parquet").rename(cary_file)
+
+    # A broken required header retires the old active landing. The quarantined file
+    # must stay available for inspection without contributing a single session.
+    raw = tmp_path / "raw"
+    shutil.copytree(RAW, raw)
+    cary = next((raw / "cary").glob("*.csv"))
+    cary.write_text(cary.read_text().replace("energy_kwh", "missing_energy"))
+    _land(raw, landed, ["cary"])
+    assert (landed / "cary" / "_quarantined" / cary_file.name).exists()
+    # Leave only the anomalies family that lacks PluginDuration.
+    remaining = next((raw / "dft_2017").glob("*rapids_incomplete_anomalies.csv"))
+    for delivery in (raw / "dft_2017").glob("*.csv"):
+        if delivery != remaining:
+            _retire_file(landed, "dft_2017", delivery)
+    _build(db, landed, full_refresh=False)
+    full, _ = _fresh(tmp_path, "full")
+    _build(full, landed, full_refresh=True)
+    assert _current_gold(db) == _current_gold(full)
+    fact = _table(db, "gold.fct_charging_session", ["session_sk"])
+    assert set(fact.source) == {"boulder", "dft_2017"}
+    assert set(fact.loc[fact.source == "dft_2017", "source_file"]) == {remaining.name}

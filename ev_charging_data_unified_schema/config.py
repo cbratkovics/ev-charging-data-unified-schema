@@ -65,8 +65,6 @@ class ProjectConfig:
     repo_url: str
     pages_url: str
     python_version: str
-    sessions_lookback_days: int
-    """Restatement lookback of the incremental session fact, in days. Not calibrated."""
 
     def as_dict(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
@@ -102,7 +100,6 @@ PROJECT = ProjectConfig(
     repo_url="https://github.com/cbratkovics/ev-charging-data-unified-schema",
     pages_url="https://cbratkovics.github.io/ev-charging-data-unified-schema/",
     python_version="3.12",
-    sessions_lookback_days=45,
 )
 
 
@@ -120,7 +117,6 @@ def dbt_vars() -> dict[str, Any]:
             else LANDED_DIR.as_posix()
         ),
         "sources": list(PROJECT.source_names),
-        "sessions_lookback_days": PROJECT.sessions_lookback_days,
     }
 
 

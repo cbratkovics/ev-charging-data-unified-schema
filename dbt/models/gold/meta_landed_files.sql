@@ -1,6 +1,6 @@
 -- The landing manifest as a table: one row per landed file that bronze reads (quarantined
 -- batches excluded). fct_charging_session carries each row's sha256 and compares against this
--- table to decide which sources to replace (ADR-0011 items 1 and 2). Not exported.
+-- table to decide which sources to replace (ADR-0017). Not exported.
 {{ config(materialized='table', meta={'export': false}) }}
 
 with entries as (

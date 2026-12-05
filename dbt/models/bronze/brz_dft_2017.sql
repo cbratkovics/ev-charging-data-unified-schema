@@ -3,4 +3,6 @@
 -- landed here (quarantined batches live under _quarantined/ and are not read).
 {{ config(materialized='table') }}
 
-{{ bronze_select('landed', 'dft_2017') }}
+-- Only rapids anomalies can remain after a partial retirement. That family
+-- does not publish PluginDuration, which silver references for other families.
+{{ bronze_select('landed', 'dft_2017', family_columns=['pluginduration']) }}

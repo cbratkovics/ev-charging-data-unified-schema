@@ -13,7 +13,7 @@ models:
     from UTC and compared with the published Total_Duration; dedup on (station name, start minute, end minute, energy)
     preferring the latest delivery block, then the highest row id, then _row_hash.
   data_tests:
-  - dbt_utils.equal_rowcount:
+  - same_row_count:
       arguments:
         compare_model: ref('brz_boulder')
   columns:
@@ -133,7 +133,7 @@ models:
     UTC; no end time is published so connected time is null; dedup on (station name, start second) keeps the larger
     charging time, then _row_hash.
   data_tests:
-  - dbt_utils.equal_rowcount:
+  - same_row_count:
       arguments:
         compare_model: ref('brz_cary')
   columns:
@@ -255,7 +255,7 @@ models:
     keys for null CPIDs; dedup on the null-safe (CPID, Connector, start minute, end minute, energy) preferring the
     raw files, then _row_hash.
   data_tests:
-  - dbt_utils.equal_rowcount:
+  - same_row_count:
       arguments:
         compare_model: ref('brz_dft_2017')
   columns:
