@@ -7,6 +7,9 @@ for Transport's 2017 chargepoint analysis), each published in a different shape 
 explicit open licence, into one tested, documented schema on DuckDB. Every source is a file the
 repository's own loaders landed; there is no managed database and no paid service.
 
+**[Open the EV Charging Decision Lab](https://cbratkovics.github.io/ev-charging-data-unified-schema/lab/)** to compare capacity assumptions
+for the same Boulder sessions and trace the results to their source evidence.
+
 ## Layers
 
 **Bronze** (`brz_*`) — one model per source, reading the landed parquet as-is: every column a

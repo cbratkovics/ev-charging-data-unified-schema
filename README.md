@@ -4,8 +4,14 @@
 · [dbt docs](https://cbratkovics.github.io/ev-charging-data-unified-schema/)
 · [Findings](docs/FINDINGS.md)
 · [Decision record contract](docs/DECISION_RECORDS.md)
-· [Decision Lab interface](docs/DECISION_LAB.md)
+· [Lab documentation](docs/DECISION_LAB.md)
 · [Portfolio card](docs/CARD.md)
+
+**[Open the EV Charging Decision Lab](https://cbratkovics.github.io/ev-charging-data-unified-schema/lab/)**
+
+Does idle time justify an idle fee? Compare capacity assumptions for the same Boulder sessions
+and see how much idle time coincides with full inferred occupancy.
+The logs cannot tell us whether anyone was waiting.
 
 **The problem.** Three public sources publish EV-charging session logs in three shapes: one
 file holding two overlapping deliveries with mixed timestamp formats, one export with true UTC
