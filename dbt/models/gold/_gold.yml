@@ -45,7 +45,7 @@ models:
     description: repo-relative path of the landed parquet
 - name: fct_charging_session
   description: 'One row per accepted session with the unified contract; incremental by source-level replace driven
-    by the landed files'' hashes (ADR-0011 items 1 and 2). Grain: session_sk.'
+    by file hashes and accepted counts. Sources with no accepted sessions are removed (ADR-0017). Grain: session_sk.'
   config:
     contract:
       enforced: true
@@ -93,7 +93,7 @@ models:
   - name: source_file_sha256
     data_type: varchar
     description: sha256 of the landed file the row came from, from the landing manifest; compared with meta_landed_files
-      to decide which sources to replace (ADR-0011 item 2)
+      alongside accepted session counts to decide which sources to replace (ADR-0017)
     data_tests:
     - not_null
   - name: source_delivery_block

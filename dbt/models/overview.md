@@ -22,7 +22,7 @@ quarantined = bronze, per source, enforced by a test.
 **Snapshot** (`snp_station`) — SCD2 history of station attributes.
 
 **Gold** — contracted facts and dimensions: `fct_charging_session` (one row per session,
-incremental by source-level replace driven by the landed file hashes), `fct_station_day` (station
+replaced by source using file hashes and accepted counts, including a drop to zero), `fct_station_day` (station
 × station-local date on a full spine, sessions crossing midnight split across days),
 `mart_monthly`, `dim_station` (ports inferred as the larger of two lower bounds, with the binding
 bound recorded; site and operator by the majority of sessions, flagged when more than one value

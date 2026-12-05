@@ -1,14 +1,12 @@
--- One row per accepted session (docs/BRIEF.md § 5). Incremental by source-level replace
--- (ADR-0011 items 1 and 2): every row carries the sha256 of the landed file it came from; when
--- any of a source's files is new, changed or gone since the last build, all of that source's
--- rows are deleted and reinserted from silver. There is no event-time lookback. A source whose
--- files all vanish keeps its old rows until a full refresh (delete+insert only deletes the
--- keys it reinserts); the reconciliation artifact would show the mismatch.
+-- Incremental replacement at source grain (ADR-0017). Only files contributing
+-- accepted sessions belong in the comparison. Empty sources have no insert key
+-- and are removed by the transactional post-hook.
 {{
     config(
         materialized='incremental',
         incremental_strategy='delete+insert',
         unique_key='source',
+        post_hook="{{ prune_empty_session_sources() }}",
         on_schema_change='fail'
     )
 }}
@@ -21,50 +19,52 @@ with files as (
     from {{ ref('meta_landed_files') }}
 ),
 
-{% if is_incremental() %}
-loaded as (
-    select distinct
-        source,
-        source_file,
-        source_file_sha256
-    from {{ this }}
-),
-
-changed as (
-    select f.source
-    from files as f
-    where
-        not exists (
-            select 1
-            from loaded as l
-            where
-                l.source = f.source
-                and l.source_file = f.file_name
-                and l.source_file_sha256 = f.sha256
-        )
-    union
-    select l.source
-    from loaded as l
-    where not exists (
-        select 1
-        from files as f
-        where
-            f.source = l.source
-            and f.file_name = l.source_file
-            and f.sha256 = l.source_file_sha256
-    )
-),
-{% endif %}
-
-sessions as (
+accepted as (
     select
         s.*,
         f.sha256 as source_file_sha256
     from {{ ref('slv_sessions_unioned') }} as s
     left join files as f
         on s.source = f.source and s.source_file = f.file_name
+),
+
+{% if is_incremental() %}
+incoming as (
+    select
+        source,
+        source_file,
+        source_file_sha256,
+        count(*) as sessions
+    from accepted
+    group by source, source_file, source_file_sha256
+),
+
+loaded as (
+    select
+        source,
+        source_file,
+        source_file_sha256,
+        count(*) as sessions
+    from {{ this }}
+    group by source, source_file, source_file_sha256
+),
+
+changed as (
+    select distinct coalesce(i.source, l.source) as source
+    from incoming as i
+    full outer join loaded as l
+        on
+            i.source = l.source
+            and i.source_file = l.source_file
+            and i.source_file_sha256 = l.source_file_sha256
+    where i.sessions is distinct from l.sessions
+),
+{% endif %}
+
+sessions as (
+    select * from accepted
     {% if is_incremental() %}
-    where s.source in (select changed.source from changed)
+    where source in (select changed.source from changed)
     {% endif %}
 )
 
