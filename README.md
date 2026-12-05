@@ -1,6 +1,7 @@
 # EV charging data, unified schema
 
 [![ci](https://github.com/cbratkovics/ev-charging-data-unified-schema/actions/workflows/ci.yml/badge.svg)](https://github.com/cbratkovics/ev-charging-data-unified-schema/actions/workflows/ci.yml)
+· [![Monthly refresh](https://github.com/cbratkovics/ev-charging-data-unified-schema/actions/workflows/full-build.yml/badge.svg?branch=main)](https://github.com/cbratkovics/ev-charging-data-unified-schema/actions/workflows/full-build.yml)
 · [dbt docs](https://cbratkovics.github.io/ev-charging-data-unified-schema/)
 · [Findings](docs/FINDINGS.md)
 · [Decision record contract](docs/DECISION_RECORDS.md)
@@ -149,6 +150,21 @@ Grouped by theme; each ADR is one file under [docs/adr/](docs/adr/) and the amen
 - **CI and exports.** Offline CI on a hand-built fixture; a monthly full build that never commits
   and opens an issue when upstream data changed or outputs regressed; exports of aggregates only
   ([ADR-0015](docs/adr/0015-ci-exports-and-the-scheduled-build.md)).
+
+## Refresh status
+
+The [monthly workflow](https://github.com/cbratkovics/ev-charging-data-unified-schema/actions/workflows/full-build.yml)
+checks sources on the first of each month at 06:00 UTC. Check the latest scheduled run date for a
+missed refresh. The badge shows workflow success, which can include a rejected delivery if the
+loader retained a usable copy. The [Decision Lab snapshot](exports/decision_lab/latest.json)
+stays pinned until a reviewed release.
+
+The run summary and `monthly-status.json` artifact separate the new silver run, committed baseline,
+comparison and Pages deployment. For `source_problem`, inspect the delivery before relying on it.
+For `upstream_changed`, review the differences before releasing. Both have
+[issue history](https://github.com/cbratkovics/ev-charging-data-unified-schema/issues?q=is%3Aissue).
+A regression blocks deployment. For incomplete runs, inspect the first failed stage and verify
+the comparison and deployment on retry. If reporting itself fails, use the job logs.
 
 ## Corrections
 
