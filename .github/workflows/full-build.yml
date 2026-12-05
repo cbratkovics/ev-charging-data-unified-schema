@@ -32,6 +32,11 @@ jobs:
       PKG: ev_charging_data_unified_schema
       EV_CHARGING_DATA_UNIFIED_SCHEMA_DUCKDB_THREADS: "1"
     outputs:
+      silver: ${{ steps.evidence.outputs.silver }}
+      docs: ${{ steps.docs.outcome }}
+      evidence: ${{ steps.evidence.outcome }}
+      warehouse: ${{ steps.warehouse.outcome }}
+      refresh: ${{ steps.refresh.outcome }}
       status: ${{ steps.compare.outputs.status }}
     steps:
       - uses: actions/checkout@v7
@@ -63,13 +68,19 @@ jobs:
           key: ${{ steps.key.outputs.key }}
           restore-keys: sources-
       - name: Refresh the sources with conditional requests and land them
+        id: refresh
         run: python -m $PKG.ingest --refresh
       - name: dbt build (real data, one DuckDB thread)
+        id: warehouse
         run: make dbt-deps DBT=dbt && mkdir -p .duckdb && dbt build --project-dir dbt --profiles-dir dbt --target dev --full-refresh
       - name: Regenerate the artifacts into a scratch directory
+        id: evidence
         run: |
           mkdir -p fresh
           python scripts/silver_summary.py --out fresh/silver || echo "silver summary exited non-zero (blocking reconciliation is reported below)"
+          if test -f fresh/silver/latest.json; then
+            python -c "import json; print('silver=' + json.load(open('fresh/silver/latest.json'))['run_id'])" >> "$GITHUB_OUTPUT"
+          fi
           python scripts/sensitivity.py --out fresh/sensitivity
           python scripts/profile_sources.py --out fresh/profile
       - name: Compare with the committed latest artifacts
@@ -87,6 +98,7 @@ jobs:
             *) exit $code ;;
           esac
       - name: dbt docs (static site plus manifest.json as the production state)
+        id: docs
         run: |
           dbt docs generate --project-dir dbt --profiles-dir dbt --target dev --static
           mkdir -p site
@@ -131,3 +143,30 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  report:
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    needs: [build, pages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Report refresh, comparison and deployment independently
+        env:
+          BUILD: ${{ needs.build.result }}
+          REFRESH: ${{ needs.build.outputs.refresh }}
+          WAREHOUSE: ${{ needs.build.outputs.warehouse }}
+          EVIDENCE: ${{ needs.build.outputs.evidence }}
+          SILVER: ${{ needs.build.outputs.silver }}
+          COMPARISON: ${{ needs.build.outputs.status }}
+          DOCS: ${{ needs.build.outputs.docs }}
+          PAGES: ${{ needs.pages.result }}
+        run: python3 scripts/monthly_status.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monthly-status-${{ github.run_id }}-${{ github.run_attempt }}
+          path: monthly-status.json
+          if-no-files-found: error
